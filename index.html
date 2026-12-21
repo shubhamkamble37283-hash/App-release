@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172a3a">
+  <title>Shakti AI Operations</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">TEAM FALCON</p>
+      <h1>Shakti AI Operations</h1>
+    </div>
+    <button id="installButton" class="secondary" hidden>Install app</button>
+  </header>
+
+  <main>
+    <section class="summary" aria-label="Operations summary">
+      <article><span>Open tasks</span><strong id="openCount">0</strong></article>
+      <article><span>Today</span><strong id="todayCount">0</strong></article>
+      <article><span>Critical alerts</span><strong id="criticalCount">0</strong></article>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">ARMY HEALTH</p>
+            <h2>Workflow console</h2>
+          </div>
+        </div>
+        <form id="taskForm">
+          <label>Task
+            <input id="taskTitle" required maxlength="100" placeholder="e.g. Inspect medical supplies">
+          </label>
+          <div class="field-row">
+            <label>Category
+              <select id="taskCategory">
+                <option>Health</option>
+                <option>Logistics</option>
+                <option>Personnel</option>
+                <option>Security</option>
+              </select>
+            </label>
+            <label>Priority
+              <select id="taskPriority">
+                <option value="normal">Normal</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </label>
+          </div>
+          <label>Due
+            <input id="taskDue" type="datetime-local" required>
+          </label>
+          <button type="submit">Add automated task</button>
+        </form>
+      </article>
+
+      <article class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">OPERATIONS</p>
+            <h2>Task queue</h2>
+          </div>
+          <button id="clearCompleted" class="text-button">Clear done</button>
+        </div>
+        <div id="taskList" class="task-list"></div>
+      </article>
+    </section>
+
+    <aside class="notice" role="note">
+      <strong>Safety boundary:</strong> this prototype supports administration and coordination only.
+      It does not diagnose conditions or recommend medical treatment. Qualified personnel must handle clinical decisions.
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

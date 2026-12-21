@@ -1,0 +1,10 @@
+{
+  "name": "Shakti AI Operations",
+  "short_name": "Shakti AI",
+  "description": "Cross-platform operations and army health administration workflows.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#172a3a",
+  "icons": []
+}
