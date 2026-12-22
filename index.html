@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Rafale HUD Flight Sim</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #04070a; }
+    body { font-family: Consolas, "Courier New", monospace; color: #3dff9a; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #hud-controls {
+      position: fixed; z-index: 2; left: 10px; top: calc(10px + env(safe-area-inset-top, 0px));
+      display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 20px);
+    }
+    button {
+      border: 1px solid #1d6b46; border-radius: 3px; background: rgba(11,26,20,.92);
+      color: #3dff9a; padding: 7px 10px; font: 12px Consolas, monospace; cursor: pointer;
+    }
+    button:hover { background: #12301f; }
+    #help {
+      position: fixed; z-index: 2; left: 10px; bottom: 10px; max-width: 480px;
+      border: 1px solid #14432e; border-radius: 3px; background: rgba(2,12,8,.72);
+      color: #7fd9ad; padding: 7px 9px; line-height: 1.45; font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="hud-controls">
+    <button id="reset">Reset (R)</button>
+    <button id="gear">Gear (G)</button>
+    <button id="fire">Fire (Space)</button>
+    <button id="thrUp">Thr +</button>
+    <button id="thrDn">Thr -</button>
+  </div>
+  <div id="help">
+    Arrows / WASD or drag = roll and pitch &nbsp; Q/E = throttle &nbsp; G = gear<br>
+    Space = fire &nbsp; R = reset &nbsp; [ / ] = radar range<br>
+    Fly from the south, follow the ILS, gear down, and land at under 6 m/s.
+  </div>
+  <script>
+    "use strict";
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const GREEN = "#3dff9a", RED = "#ff5a4d", AMBER = "#ffc247";
+    const DEG = Math.PI / 180;
+    let W, H, cx, cy, F, keys = new Set(), pointer = null, last = performance.now();
+    let ship, enemies, missiles, explosions, radarIndex = 2;
+
+    function resize() {
+      const d = devicePixelRatio || 1;
+      W = canvas.clientWidth || innerWidth;
+      H = canvas.clientHeight || innerHeight;
+      canvas.width = W * d;
+      canvas.height = H * d;
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+    }
+    addEventListener("resize", resize);
+    resize();
+
+    function reset() {
+      ship = {
+        x: 0, y: 320, z: -6000, heading: 0, pitch: 2 * DEG, roll: 0,
+        speed: 95, throttle: .25, gear: false, state: "FLYING", ammo: 8,
+        kills: 0, time: 0, fireCooldown: 0, message: ""
+      };
+      enemies = [];
+      missiles = [];
+      explosions = [];
+      for (let i = 0; i < 5; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 1800 + Math.random() * 2800;
+        enemies.push({
+          id: i + 1, x: Math.cos(angle) * radius,
+          z: -3500 + Math.sin(angle) * radius,
+          y: 800 + Math.random() * 1800, alive: true
+        });
+      }
+    }
+    reset();
+
+    addEventListener("keydown", e => {
+      keys.add(e.code);
+      if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === "KeyR") reset();
+      if (e.code === "KeyG") toggleGear();
+      if (e.code === "Space") fire();
+      if (e.code === "BracketRight") radarIndex = Math.min(3, radarIndex + 1);
+      if (e.code === "BracketLeft") radarIndex = Math.max(0, radarIndex - 1);
+    });
+    addEventListener("keyup", e => keys.delete(e.code));
+    canvas.addEventListener("pointerdown", e => { pointer = {x:e.clientX,y:e.clientY}; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointermove", e => { if (pointer) pointer = {x:e.clientX,y:e.clientY}; });
+    canvas.addEventListener("pointerup", () => pointer = null);
+
+    function bind(id, fn) { document.getElementById(id).addEventListener("click", fn); }
+    bind("reset", reset);
+    bind("gear", toggleGear);
+    bind("fire", fire);
+    bind("thrUp", () => ship.throttle = Math.min(1, ship.throttle + .1));
+    bind("thrDn", () => ship.throttle = Math.max(0, ship.throttle - .1));
+
+    function toggleGear() { if (ship.state === "FLYING") ship.gear = !ship.gear; }
+    function fire() {
+      if (ship.state !== "FLYING" || ship.ammo <= 0 || ship.fireCooldown > 0) return;
+      missiles.push({ x:ship.x, y:ship.y, z:ship.z, life:14, target:lockedTarget() });
+      ship.ammo--;
+      ship.fireCooldown = .8;
+    }
+
+    function clamp(v,a,b) { return Math.max(a, Math.min(b,v)); }
+    function wrap360(a) { return ((a % 360) + 360) % 360; }
+    function pad(n) { return String(Math.round(n)).padStart(3,"0"); }
+
+    function lockedTarget() {
+      let best = null, bestAngle = 15;
+      const ct = Math.cos(ship.heading), st = Math.sin(ship.heading);
+      for (const e of enemies) {
+        if (!e.alive) continue;
+        const dx=e.x-ship.x, dy=e.y-ship.y, dz=e.z-ship.z;
+        const range=Math.hypot(dx,dy,dz);
+        const bearing=Math.atan2(dx,dz) - ship.heading;
+        const angle=Math.abs(Math.atan2(Math.sin(bearing),Math.cos(bearing)))/DEG;
+        if (angle < bestAngle && range < 12000) { best=e; bestAngle=angle; }
+      }
+      return best;
+    }
+
+    function readControls(dt) {
+      let roll = 0, pitch = 0;
+      if (keys.has("ArrowLeft") || keys.has("KeyA")) roll -= 1;
+      if (keys.has("ArrowRight") || keys.has("KeyD")) roll += 1;
+      if (keys.has("ArrowUp") || keys.has("KeyW")) pitch += 1;
+      if (keys.has("ArrowDown") || keys.has("KeyS")) pitch -= 1;
+      if (pointer) {
+        roll = clamp((pointer.x-W/2)/(W*.3),-1,1);
+        pitch = clamp(-(pointer.y-H/2)/(H*.3),-1,1);
+      }
+      if (keys.has("KeyE")) ship.throttle=clamp(ship.throttle+.4*dt,0,1);
+      if (keys.has("KeyQ")) ship.throttle=clamp(ship.throttle-.4*dt,0,1);
+      ship.roll += (roll*60*DEG-ship.roll)*Math.min(1,2*dt);
+      ship.pitch += (pitch*25*DEG-ship.pitch)*Math.min(1,1.5*dt);
+    }
+
+    function update(dt) {
+      ship.time += dt;
+      ship.fireCooldown = Math.max(0, ship.fireCooldown-dt);
+      readControls(dt);
+      if (ship.state !== "FLYING") {
+        ship.speed=Math.max(0,ship.speed-10*dt);
+        ship.z+=ship.speed*dt;
+        if (ship.z>2700) ship.state="PARKED";
+        return;
+      }
+      ship.heading += Math.tan(clamp(ship.roll,-1.3,1.3))*9.81/Math.max(ship.speed,30)*dt;
+      ship.speed=Math.max(0, ship.speed+(ship.throttle*32-.0005*ship.speed*ship.speed*(ship.gear?1.6:1))*dt);
+      ship.z+=ship.speed*Math.cos(ship.pitch)*Math.cos(ship.heading)*dt;
+      ship.x+=ship.speed*Math.cos(ship.pitch)*Math.sin(ship.heading)*dt;
+      ship.y+=ship.speed*Math.sin(ship.pitch)*dt;
+      if (ship.y>15000) ship.y=15000;
+      if (ship.y<=0) {
+        ship.y=0;
+        const onRunway=Math.abs(ship.x)<22.5 && ship.z>=-40 && ship.z<=2500;
+        const sink=Math.abs(ship.speed*Math.sin(ship.pitch));
+        if (!onRunway) crash("TOUCHDOWN OUTSIDE RUNWAY");
+        else if (!ship.gear) crash("GEAR UP");
+        else if (sink>6) crash("SINK RATE TOO HIGH");
+        else if (ship.speed>100) crash("TOO FAST");
+        else { ship.state="LANDED"; ship.message="TOUCHDOWN"; }
+      }
+      for (const m of missiles) {
+        m.life-=dt;
+        if (m.target && m.target.alive) {
+          const dx=m.target.x-m.x, dy=m.target.y-m.y, dz=m.target.z-m.z;
+          const d=Math.max(1,Math.hypot(dx,dy,dz));
+          m.heading={x:dx/d,y:dy/d,z:dz/d};
+        }
+        if (!m.heading) m.heading={x:Math.sin(ship.heading)*Math.cos(ship.pitch),y:Math.sin(ship.pitch),z:Math.cos(ship.heading)*Math.cos(ship.pitch)};
+        m.x+=m.heading.x*420*dt; m.y+=m.heading.y*420*dt; m.z+=m.heading.z*420*dt;
+        for (const e of enemies) {
+          if (e.alive && Math.hypot(e.x-m.x,e.y-m.y,e.z-m.z)<100) {
+            e.alive=false; ship.kills++; explosions.push({x:e.x,y:e.y,z:e.z,t:0});
+          }
+        }
+      }
+      missiles=missiles.filter(m=>m.life>0&&m.y>0);
+      for (const f of explosions) f.t+=dt;
+      explosions=explosions.filter(f=>f.t<1.6);
+    }
+
+    function crash(reason) {
+      ship.state="CRASHED"; ship.message=reason; ship.speed=0;
+      explosions.push({x:ship.x,y:Math.max(5,ship.y),z:ship.z,t:0});
+    }
+
+    function project(x,y,z) {
+      const rx=x-ship.x, ry=y-ship.y, rz=z-ship.z;
+      const cp=Math.cos(ship.heading), sp=Math.sin(ship.heading);
+      const a=rx*cp-rz*sp, f=rx*sp+rz*cp;
+      const ct=Math.cos(ship.pitch), st=Math.sin(ship.pitch);
+      const u=f*ct+ry*st, v=-f*st+ry*ct;
+      const cr=Math.cos(ship.roll), sr=Math.sin(ship.roll);
+      return [a*cr-v*sr,a*sr+v*cr,u];
+    }
+    function screen(p) { return [cx+F*p[0]/p[2],cy-F*p[1]/p[2]]; }
+
+    function seg3(ax,ay,az,bx,by,bz) {
+      const a=project(ax,ay,az), b=project(bx,by,bz);
+      if (a[2]<1 || b[2]<1) return;
+      const sa=screen(a), sb=screen(b);
+      ctx.moveTo(sa[0],sa[1]); ctx.lineTo(sb[0],sb[1]);
+    }
+
+    function drawWorld() {
+      ctx.fillStyle="#091727";
+      ctx.fillRect(0,0,W,H);
+      ctx.fillStyle="#07140d";
+      ctx.beginPath(); ctx.rect(0,H*.52,W,H*.48); ctx.fill();
+      ctx.strokeStyle="rgba(61,255,154,.16)";
+      ctx.beginPath();
+      for (let x=-9000;x<=9000;x+=1000) seg3(x,0,-9000,x,0,9000);
+      for (let z=-9000;z<=9000;z+=1000) seg3(-9000,0,z,9000,0,z);
+      ctx.stroke();
+      ctx.fillStyle="#303941";
+      ctx.beginPath();
+      for (const z of [-30,2500]) {
+        const p1=project(-22.5,1,z), p2=project(22.5,1,z);
+        if (p1[2]>1&&p2[2]>1) {}
+      }
+      for (let z=0;z<2500;z+=80) {
+        const a=project(-22.5,.5,z), b=project(22.5,.5,z);
+        if (a[2]>1&&b[2]>1) {
+          const sa=screen(a), sb=screen(b);
+          ctx.strokeStyle=z%160===0?"#fff":"#7c8a87";
+          ctx.lineWidth=10;
+          ctx.beginPath();ctx.moveTo(sa[0],sa[1]);ctx.lineTo(sb[0],sb[1]);ctx.stroke();
+        }
+      }
+    }
+
+    function drawEnemies() {
+      for (const e of enemies) {
+        if (!e.alive) continue;
+        const p=project(e.x,e.y,e.z);
+        if (p[2]<5) continue;
+        const s=screen(p), size=clamp(F*12/p[2],5,30);
+        ctx.fillStyle=lockedTarget()===e?RED:AMBER;
+        ctx.beginPath();
+        ctx.moveTo(s[0],s[1]-size);ctx.lineTo(s[0]+size*.8,s[1]+size*.6);
+        ctx.lineTo(s[0],s[1]+size*.2);ctx.lineTo(s[0]-size*.8,s[1]+size*.6);ctx.closePath();ctx.fill();
+      }
+      ctx.fillStyle="#fff";
+      for (const m of missiles) {
+        const p=project(m.x,m.y,m.z);
+        if (p[2]>2) { const s=screen(p); ctx.fillRect(s[0]-2,s[1]-2,4,4); }
+      }
+    }
+
+    function drawHUD() {
+      ctx.save();
+      ctx.strokeStyle=GREEN; ctx.fillStyle=GREEN; ctx.lineWidth=1.5;
+      ctx.font=`${clamp(W/100,10,14)}px Consolas, monospace`;
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+
+      ctx.beginPath();
+      ctx.moveTo(cx-26,cy);ctx.lineTo(cx-10,cy);ctx.lineTo(cx,cy+9);
+      ctx.lineTo(cx+10,cy);ctx.lineTo(cx+26,cy);ctx.stroke();
+      ctx.beginPath();ctx.arc(cx,cy,8,0,Math.PI*2);ctx.stroke();
+
+      const heading=wrap360(ship.heading/RAD_PER_DEG);
+      ctx.fillText(pad(heading),cx,35);
+      ctx.fillText("PITCH "+Math.round(ship.pitch/RAD_PER_DEG),cx,55);
+
+      ctx.textAlign="left";
+      ctx.fillText("SPD "+Math.round(ship.speed*1.94384)+" kt",16,H*.5);
+      ctx.fillText("ALT "+Math.round(ship.y)+" m",16,H*.5+22);
+      ctx.fillText("THR "+Math.round(ship.throttle*100)+"%",16,H*.5+44);
+      ctx.fillText("GEAR "+(ship.gear?"DOWN":"UP"),16,H*.5+66);
+      ctx.fillText("MISSILES "+ship.ammo+"  KILLS "+ship.kills,16,H*.5+88);
+
+      const dist=Math.max(0,-ship.z);
+      ctx.textAlign="right";
+      ctx.fillText("RWY X "+Math.round(ship.x)+" m",W-16,20);
+      ctx.fillText("RWY D "+Math.round(dist)+" m",W-16,40);
+
+      const bx=cx, by=H-90;
+      ctx.textAlign="center";
+      ctx.strokeRect(bx-60,by-50,120,100);
+      ctx.fillText("ILS RWY 36",bx,by-68);
+      const lat=clamp(ship.x/500,-1,1)*50;
+      const gs=clamp((ship.y/Math.max(1,dist)-.06)*800,-50,50);
+      ctx.strokeStyle=Math.abs(lat)<8&&Math.abs(gs)<8?GREEN:AMBER;
+      ctx.beginPath();ctx.moveTo(bx+lat,by-46);ctx.lineTo(bx+lat,by+46);ctx.moveTo(bx-56,by+gs);ctx.lineTo(bx+56,by+gs);ctx.stroke();
+
+      ctx.fillStyle=ship.state==="CRASHED"?RED:GREEN;
+      if (ship.state==="LANDED") ctx.fillText("TOUCHDOWN - PRESS R",cx,H*.32);
+      if (ship.state==="CRASHED") ctx.fillText("CRASH: "+ship.message+" - PRESS R",cx,H*.32);
+      ctx.restore();
+
+      const ranges=[5,10,20,40];
+      const r=clamp(Math.min(W,H)*.15,65,120);
+      const rx=W-r-16, ry=H-r-16;
+      ctx.beginPath();ctx.arc(rx,ry,r,0,Math.PI*2);ctx.fillStyle="rgba(0,14,8,.78)";ctx.fill();
+      ctx.strokeStyle="rgba(61,255,154,.55)";ctx.stroke();
+      ctx.textAlign="center";ctx.fillStyle=GREEN;ctx.fillText("RADAR "+ranges[radarIndex]+" km",rx,ry-r-18);
+      ctx.beginPath();ctx.moveTo(rx,ry-r);ctx.lineTo(rx,ry+r);ctx.moveTo(rx-r,ry);ctx.lineTo(rx+r,ry);ctx.stroke();
+      for (const e of enemies) {
+        if (!e.alive) continue;
+        const dx=e.x-ship.x,dz=e.z-ship.z;
+        const px=clamp(dx/(ranges[radarIndex]*1000)*r,-r+4,r-4);
+        const pz=clamp(-dz/(ranges[radarIndex]*1000)*r,-r+4,r-4);
+        ctx.fillStyle=lockedTarget()===e?RED:AMBER;
+        ctx.beginPath();ctx.moveTo(rx+px,ry+pz-5);ctx.lineTo(rx+px+4,ry+pz+4);ctx.lineTo(rx+px-4,ry+pz+4);ctx.closePath();ctx.fill();
+      }
+      ctx.fillStyle=GREEN;ctx.beginPath();ctx.moveTo(rx,ry-6);ctx.lineTo(rx+5,ry+5);ctx.lineTo(rx-5,ry+5);ctx.closePath();ctx.fill();
+    }
+
+    const RAD_PER_DEG=180/Math.PI;
+    function render() {
+      F=H*.85; cx=W/2; cy=H*.46;
+      ctx.clearRect(0,0,W,H);
+      drawWorld();drawEnemies();drawHUD();
+    }
+
+    function frame(now) {
+      const dt=Math.min(.05,Math.max(.001,(now-last)/1000)); last=now;
+      update(dt);render();requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
