@@ -1,6 +1,6 @@
 # India Flightways
 
-A lightweight, installable flight-simulation experience that celebrates the Statue of Unity and the Narmada region of Gujarat. The canvas scene creates a stylized 3D-style aerial view with a moving aircraft, simulated route, river, terrain, and landmark.
+A lightweight, installable, open-world flight game concept that celebrates the Statue of Unity and the Narmada region of Gujarat. Its canvas scene builds a stylized 3D-style aerial world with a steerable aircraft, mission path, river, terrain, and landmark. A local co-pilot demo gives scenario-based flight hints; it does not connect to a cloud AI service.
 
 ## Run locally
 
@@ -12,6 +12,14 @@ python3 -m http.server 8000
 
 Then visit `http://localhost:8000`.
 
+## Controls
+
+- `W A S D` or arrow keys: steer
+- `C`: toggle orbit camera
+- `Space`: pause or resume
+- `R`: restart the mission
+- Select **Ask Co-pilot** for contextual route guidance
+
 ## About the simulation
 
-All route, time, and altitude values are illustrative UI for the visual experience. They are not live flight data or a real scheduled Air India service. Air India is an airline; Adani Airports operates airport infrastructure. This concept does not claim an affiliation, partnership, or service operated by either organization.
+All route and altitude values are illustrative. This original game-style concept does not use GTA or Rockstar artwork, marks, characters, or code. It is not live flight data or a real scheduled Air India service. Air India is an airline; Adani Airports operates airport infrastructure. This concept does not claim an affiliation, partnership, or service operated by either organization.

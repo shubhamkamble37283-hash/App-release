@@ -17,7 +17,7 @@
       <span><strong>INDIA FLIGHTWAYS</strong><small>SIMULATED JOURNEYS · GUJARAT</small></span>
     </a>
     <div class="topbar-right">
-      <span class="live-pill"><i></i> SIMULATION MODE</span>
+      <span class="live-pill"><i></i> OPEN SKY · GAME SIM</span>
       <button id="soundButton" class="icon-button" type="button" aria-label="Toggle ambient sound" aria-pressed="false" title="Sound is off">♪</button>
     </div>
   </header>
@@ -25,19 +25,19 @@
   <main>
     <section class="hero" aria-labelledby="heroTitle">
       <div class="hero-copy">
-        <p class="eyebrow"><span>01</span> A JOURNEY ABOVE GUJARAT</p>
-        <h1 id="heroTitle">A new view<br>of <em>India.</em></h1>
-        <p class="intro">Take a cinematic flight over the Narmada and discover the Statue of Unity from the sky.</p>
+        <p class="eyebrow"><span>01</span> OPEN-WORLD FLIGHT · GUJARAT</p>
+        <h1 id="heroTitle">Own the<br>open <em>sky.</em></h1>
+        <p class="intro">A cinematic free-flight game above the Narmada. Take the controls, follow the river, and find the Statue of Unity.</p>
         <div class="hero-meta">
           <span><b>INDIA</b> · WESTERN REGION</span>
           <span class="meta-divider" aria-hidden="true"></span>
           <span>7° 58′ N &nbsp; 73° 43′ E</span>
         </div>
       </div>
-      <div class="flight-badge" aria-label="Air India-inspired simulated scenic flight">
-        <span class="badge-label">EXPERIENCE FLIGHT</span>
-        <strong>AI <span>SIM</span></strong>
-        <small>AIR INDIA-INSPIRED · VIRTUAL FLIGHT</small>
+      <div class="flight-badge" aria-label="Narmada Run, open-world flight mission">
+        <span class="badge-label">MISSION // 01</span>
+        <strong>NARMADA <span>RUN</span></strong>
+        <small>FREE FLIGHT · SIMULATION</small>
       </div>
     </section>
 
@@ -46,7 +46,7 @@
         <div class="scene-toolbar">
           <div class="scene-location">
             <span class="location-dot"></span>
-            <span>GUJARAT, INDIA <small>3D FLIGHT VIEW</small></span>
+            <span>GUJARAT, INDIA <small>OPEN WORLD · FLIGHT CAM</small></span>
           </div>
           <div class="scene-tools">
             <span class="altitude"><small>ALT</small> <b id="altitudeReadout">3,200</b> FT</span>
@@ -55,6 +55,12 @@
         </div>
         <div class="scene-wrap">
           <canvas id="flightScene" aria-label="Animated 3D-style flight over the Narmada River and Statue of Unity"></canvas>
+          <div class="mission-hud">
+            <span class="mission-icon">01</span>
+            <span><b>THE UNITY RUN</b><small>FOLLOW THE RIVER · REACH THE LANDMARK</small></span>
+          </div>
+          <div class="flight-reticle" aria-hidden="true"><i></i><b></b><i></i></div>
+          <div class="mission-progress"><span>MISSION DISTANCE</span><strong id="progressReadout">18%</strong><i><b id="progressBar"></b></i></div>
           <div class="scene-label label-airport"><span class="map-pin">✦</span><span>AHMEDABAD<small>SARDAR VALLABHBHAI PATEL INTL.</small></span></div>
           <div class="scene-label label-statue"><span class="map-pin">◆</span><span>STATUE OF UNITY<small>KEVADIA · GUJARAT</small></span></div>
           <div class="scene-coordinates">NARMADA RIVER&nbsp; / &nbsp;GUJARAT</div>
@@ -65,12 +71,18 @@
           <span><i class="river-line"></i> NARMADA RIVER</span>
           <span class="scene-footer-note">VISUALIZATION · NOT LIVE FLIGHT DATA</span>
         </div>
+        <div class="controls-bar" aria-label="Keyboard controls">
+          <span><b>W A S D</b> / <b>↑ ↓ ← →</b> <small>STEER</small></span>
+          <span><b>C</b> <small>ORBIT CAMERA</small></span>
+          <span><b>SPACE</b> <small>PAUSE</small></span>
+          <span><b>R</b> <small>RESTART</small></span>
+        </div>
       </div>
 
       <aside class="flight-panel" aria-label="Flight information">
         <div class="panel-top">
           <div>
-            <p class="eyebrow">YOUR FLIGHT</p>
+            <p class="eyebrow">PILOT BRIEFING</p>
             <h2>Into the heart<br>of Gujarat</h2>
           </div>
           <span class="air-india-mark" aria-label="Air India inspired livery">AI</span>
@@ -91,15 +103,25 @@
         </div>
 
         <div class="flight-stats">
-          <div><small>FLIGHT TIME</small><strong>55 <i>MIN</i></strong></div>
-          <div><small>ROUTE DISTANCE</small><strong>92 <i>NM</i></strong></div>
-          <div><small>VIEW MODE</small><strong>3D <i>SCENIC</i></strong></div>
+          <div><small>ALTITUDE</small><strong><span id="altitudeStat">3,200</span> <i>FT</i></strong></div>
+          <div><small>HEADING</small><strong><span id="headingReadout">091</span> <i>°</i></strong></div>
+          <div><small>MISSION</small><strong><span id="missionStatus">ACTIVE</span></strong></div>
         </div>
+
+        <section class="copilot-card" aria-label="Smart co-pilot simulation">
+          <div class="copilot-heading">
+            <span class="copilot-orb" aria-hidden="true">✦</span>
+            <span><b>SMART CO-PILOT</b><small>LOCAL AI DEMO · SCENARIO GUIDANCE</small></span>
+            <span class="copilot-online">READY</span>
+          </div>
+          <p id="copilotMessage" aria-live="polite">Route scan complete. Keep the Narmada River on your right and follow the gold flight path.</p>
+          <button id="copilotButton" type="button">ASK CO-PILOT <span>↗</span></button>
+        </section>
 
         <button id="flightButton" class="flight-button" type="button">
           <span class="play-icon" aria-hidden="true">Ⅱ</span><span id="flightButtonText">PAUSE FLIGHT</span><span class="button-arrow">↗</span>
         </button>
-        <p class="panel-footnote">A virtual journey celebrating India's engineering and heritage.</p>
+        <p class="panel-footnote">Offline demo: co-pilot tips are scenario-based; no cloud AI or live flight connection.</p>
       </aside>
     </section>
 

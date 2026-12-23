@@ -1,7 +1,7 @@
 {
   "name": "India Flightways — Statue of Unity",
   "short_name": "India Flightways",
-  "description": "An interactive flight simulation celebrating Gujarat and the Statue of Unity.",
+  "description": "An open-world flight game concept featuring the Statue of Unity and a local co-pilot demo.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#07131f",

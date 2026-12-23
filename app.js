@@ -5,6 +5,13 @@ const flightButtonText = document.querySelector("#flightButtonText");
 const altitudeReadout = document.querySelector("#altitudeReadout");
 const viewButton = document.querySelector("#viewButton");
 const soundButton = document.querySelector("#soundButton");
+const copilotButton = document.querySelector("#copilotButton");
+const copilotMessage = document.querySelector("#copilotMessage");
+const altitudeStat = document.querySelector("#altitudeStat");
+const headingReadout = document.querySelector("#headingReadout");
+const missionStatus = document.querySelector("#missionStatus");
+const progressReadout = document.querySelector("#progressReadout");
+const progressBar = document.querySelector("#progressBar");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let progress = 0.18;
@@ -18,6 +25,8 @@ let audioContext;
 let oscillator;
 let gain;
 let soundStarted = false;
+let steerX = 0;
+let steerY = 0;
 
 const stars = Array.from({ length: 95 }, (_, index) => ({
   x: ((index * 127 + 31) % 997) / 997,
@@ -278,10 +287,10 @@ function routePosition(t) {
   };
 }
 
-function drawPlane(point, t) {
+function drawPlane(point, t, bank = 0) {
   const before = routePosition(Math.max(0, t - 0.01));
   const after = routePosition(Math.min(1, t + 0.01));
-  const angle = Math.atan2(after.y - before.y, after.x - before.x);
+  const angle = Math.atan2(after.y - before.y, after.x - before.x) + bank * 0.28;
   context.save();
   context.translate(point.x, point.y);
   context.rotate(angle);
@@ -358,7 +367,9 @@ function drawScene(time = 0) {
   context.lineDashOffset = 0;
 
   const plane = routePosition(progress);
-  drawPlane(plane, progress);
+  plane.x += steerX * width * 0.12;
+  plane.y += steerY * height * 0.08;
+  drawPlane(plane, progress, steerX);
 
   const waypoint = routePosition(1);
   context.beginPath();
@@ -369,32 +380,85 @@ function drawScene(time = 0) {
 }
 
 function updateFlightButton() {
-  flightButtonText.textContent = playing ? "PAUSE FLIGHT" : "CONTINUE FLIGHT";
+  const arrived = progress >= 1;
+  flightButtonText.textContent = arrived ? "REPLAY MISSION" : playing ? "PAUSE FLIGHT" : "RESUME FLIGHT";
   flightButton.querySelector(".play-icon").textContent = playing ? "Ⅱ" : "▶";
-  flightButton.setAttribute("aria-label", playing ? "Pause simulated flight" : "Continue simulated flight");
+  flightButton.setAttribute("aria-label", arrived ? "Replay flight mission" : playing ? "Pause simulated flight" : "Resume simulated flight");
 }
 
 function animate(time) {
   const delta = lastFrame ? Math.min(time - lastFrame, 50) : 0;
   lastFrame = time;
   if (playing && !reducedMotion.matches) {
-    progress = (progress + delta / 65000) % 1;
+    progress = Math.min(1, progress + delta / 65000);
+    if (progress === 1) {
+      playing = false;
+      missionStatus.textContent = "ARRIVED";
+      updateFlightButton();
+    }
   }
-  altitudeReadout.textContent = Math.round(3000 + Math.sin(progress * Math.PI * 2) * 240).toLocaleString("en-IN");
+  steerX *= Math.exp(-delta / 1000);
+  steerY *= Math.exp(-delta / 1000);
+  const altitude = Math.round(3200 + Math.sin(progress * Math.PI * 2) * 240 - steerY * 900);
+  const heading = (91 + Math.round(steerX * 35) + 360) % 360;
+  altitudeReadout.textContent = altitude.toLocaleString("en-IN");
+  altitudeStat.textContent = altitude.toLocaleString("en-IN");
+  headingReadout.textContent = String(heading).padStart(3, "0");
+  progressReadout.textContent = `${Math.round(progress * 100)}%`;
+  progressBar.style.width = `${Math.round(progress * 100)}%`;
   drawScene(time);
   window.requestAnimationFrame(animate);
 }
 
 flightButton.addEventListener("click", () => {
-  if (progress >= 0.995) progress = 0;
+  if (progress >= 1) {
+    progress = 0;
+    missionStatus.textContent = "ACTIVE";
+  }
   playing = !playing;
   updateFlightButton();
 });
 
-viewButton.addEventListener("click", () => {
+function toggleCamera() {
   orbitView = !orbitView;
   viewButton.setAttribute("aria-pressed", String(orbitView));
   viewButton.querySelector("span").textContent = orbitView ? "CLOSE ORBIT" : "ORBIT VIEW";
+}
+
+viewButton.addEventListener("click", () => {
+  toggleCamera();
+});
+
+function getCopilotHint() {
+  if (progress >= 1) return "Mission complete. You reached the Statue of Unity—restart to take another scenic run.";
+  if (Math.abs(steerX) > 0.18) return "Crosswind correction detected in this sim. Ease off the turn to bring the flight path back into view.";
+  if (progress < 0.34) return "Route scan: keep a steady climb from Ahmedabad. The Narmada corridor is coming up ahead.";
+  if (progress < 0.72) return "River bend ahead. Follow the gold route line and use short, gentle inputs to keep your approach smooth.";
+  return "Landmark in sight. Ease the aircraft toward the gold marker for a clean pass by the Statue of Unity.";
+}
+
+copilotButton.addEventListener("click", () => {
+  copilotMessage.textContent = getCopilotHint();
+});
+
+window.addEventListener("keydown", event => {
+  if (event.target instanceof HTMLElement && event.target.closest("button, a, input, select")) return;
+  const key = event.key.toLowerCase();
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+  if (key === "arrowleft" || key === "a") steerX = Math.max(-1, steerX - 0.08);
+  else if (key === "arrowright" || key === "d") steerX = Math.min(1, steerX + 0.08);
+  else if (key === "arrowup" || key === "w") steerY = Math.max(-1, steerY - 0.08);
+  else if (key === "arrowdown" || key === "s") steerY = Math.min(1, steerY + 0.08);
+  else if (key === "c") toggleCamera();
+  else if (key === " " && !event.repeat) flightButton.click();
+  else if (key === "r" && !event.repeat) {
+    progress = 0;
+    steerX = 0;
+    steerY = 0;
+    playing = true;
+    missionStatus.textContent = "ACTIVE";
+    updateFlightButton();
+  }
 });
 
 soundButton.addEventListener("click", async () => {
