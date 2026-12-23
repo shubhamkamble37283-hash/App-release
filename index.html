@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23051518'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='38' fill='%233dff9a'%3EA%3C/text%3E%3C/svg%3E">
   <title>Rafale HUD Flight Sim</title>
   <style>
     :root { color-scheme: dark; }
@@ -19,6 +20,38 @@
       color: #3dff9a; padding: 7px 10px; font: 12px Consolas, monospace; cursor: pointer;
     }
     button:hover { background: #12301f; }
+    #ai-shakti-btn { border-color: #4c9eff; color: #73b3ff; }
+    #ai-shakti {
+      position: fixed; z-index: 4; right: 12px; top: 12px;
+      width: min(360px, calc(100% - 24px)); max-height: calc(100% - 24px);
+      display: none; flex-direction: column;
+      border: 1px solid #315d8a; border-radius: 8px;
+      background: rgba(5, 14, 24, .96); box-shadow: 0 16px 50px rgba(0,0,0,.55);
+      color: #d6eaff; overflow: hidden;
+    }
+    #ai-shakti.open { display: flex; }
+    .ai-shakti-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 12px; border-bottom: 1px solid #1d3b58;
+      background: linear-gradient(90deg, rgba(49,93,138,.35), transparent);
+    }
+    .ai-shakti-title { color: #73b3ff; font-weight: 700; letter-spacing: .4px; }
+    #ai-close { padding: 3px 8px; color: #aabfd2; border-color: #315d8a; }
+    #ai-messages { min-height: 150px; max-height: 280px; overflow-y: auto; padding: 12px; }
+    .ai-message {
+      margin-bottom: 9px; padding: 9px 10px; border-radius: 6px;
+      font-size: 12px; line-height: 1.5; white-space: pre-wrap;
+    }
+    .ai-message.assistant { background: rgba(49,93,138,.22); border-left: 2px solid #73b3ff; }
+    .ai-message.user { background: rgba(61,255,154,.08); border-right: 2px solid #3dff9a; text-align: right; }
+    .ai-suggestions { display: flex; gap: 5px; flex-wrap: wrap; padding: 0 12px 10px; }
+    .ai-suggestions button { color: #a7cced; border-color: #315d8a; font-size: 10px; }
+    .ai-input-row { display: flex; gap: 7px; padding: 10px; border-top: 1px solid #1d3b58; }
+    #ai-input {
+      flex: 1; min-width: 0; border: 1px solid #315d8a; border-radius: 4px;
+      background: #091521; color: #d6eaff; padding: 8px; font: 12px Consolas, monospace;
+    }
+    #ai-send { border-color: #4c9eff; color: #73b3ff; }
     #help {
       position: fixed; z-index: 2; left: 10px; bottom: 10px; max-width: 480px;
       border: 1px solid #14432e; border-radius: 3px; background: rgba(2,12,8,.72);
@@ -34,7 +67,26 @@
     <button id="fire">Fire (Space)</button>
     <button id="thrUp">Thr +</button>
     <button id="thrDn">Thr -</button>
+    <button id="ai-shakti-btn">AI Shakti</button>
   </div>
+  <aside id="ai-shakti" aria-label="AI Shakti assistant">
+    <div class="ai-shakti-head">
+      <span class="ai-shakti-title">AI SHAKTI / FLIGHT COPILOT</span>
+      <button id="ai-close" aria-label="Close AI Shakti">X</button>
+    </div>
+    <div id="ai-messages">
+      <div class="ai-message assistant">AI Shakti is ready. Ask for a landing check, approach status, or flight action.</div>
+    </div>
+    <div class="ai-suggestions">
+      <button data-prompt="Run landing check">Landing check</button>
+      <button data-prompt="How is my approach?">Approach status</button>
+      <button data-prompt="Suggest best action">Best action</button>
+    </div>
+    <form class="ai-input-row" id="ai-form">
+      <input id="ai-input" autocomplete="off" placeholder="Ask AI Shakti..." aria-label="AI Shakti question">
+      <button id="ai-send" type="submit">Send</button>
+    </form>
+  </aside>
   <div id="help">
     Arrows / WASD or drag = roll and pitch &nbsp; Q/E = throttle &nbsp; G = gear<br>
     Space = fire &nbsp; R = reset &nbsp; [ / ] = radar range<br>
@@ -102,6 +154,95 @@
     bind("fire", fire);
     bind("thrUp", () => ship.throttle = Math.min(1, ship.throttle + .1));
     bind("thrDn", () => ship.throttle = Math.max(0, ship.throttle - .1));
+
+    const aiPanel = document.getElementById("ai-shakti");
+    const aiMessages = document.getElementById("ai-messages");
+    const aiInput = document.getElementById("ai-input");
+
+    function toggleAI(force) {
+      const shouldOpen = typeof force === "boolean" ? force : !aiPanel.classList.contains("open");
+      aiPanel.classList.toggle("open", shouldOpen);
+      if (shouldOpen) aiInput.focus();
+    }
+    bind("ai-shakti-btn", () => toggleAI());
+    bind("ai-close", () => toggleAI(false));
+    addEventListener("keydown", e => {
+      if (e.code === "Escape") toggleAI(false);
+    });
+
+    function addAIMessage(text, role) {
+      const message = document.createElement("div");
+      message.className = "ai-message " + role;
+      message.textContent = text;
+      aiMessages.appendChild(message);
+      aiMessages.scrollTop = aiMessages.scrollHeight;
+    }
+
+    function aiResponse(question) {
+      const q = question.toLowerCase();
+      const altitude = Math.max(0, Math.round(ship.y));
+      const speedKts = Math.round(ship.speed * 1.94384);
+      const distance = Math.max(0, Math.round(-ship.z));
+      const sinkRate = Math.abs(ship.speed * Math.sin(ship.pitch));
+
+      if (q.includes("landing") || q.includes("approach")) {
+        if (ship.state === "LANDED") return "Landing complete. Aircraft is on the runway. Reset when you are ready for another sortie.";
+        if (ship.state === "CRASHED") return "Aircraft is lost: " + ship.message + ". Press R or Reset to restart.";
+        const checks = [
+          "Landing check:",
+          "Altitude: " + altitude + " m",
+          "Distance to threshold: " + distance + " m",
+          "Airspeed: " + speedKts + " kt",
+          "Gear: " + (ship.gear ? "DOWN" : "UP"),
+          "Sink rate: " + sinkRate.toFixed(1) + " m/s"
+        ];
+        if (!ship.gear) checks.push("Action: lower the gear with G.");
+        else if (altitude > 500) checks.push("Action: continue approach and track runway 36.");
+        else if (speedKts > 194) checks.push("Action: reduce throttle and approach below 100 m/s.");
+        else if (sinkRate > 6) checks.push("Action: ease the pitch up to reduce sink rate.");
+        else checks.push("Status: configuration looks suitable for touchdown.");
+        return checks.join("\n");
+      }
+
+      if (q.includes("gear")) return ship.gear
+        ? "Landing gear is already down."
+        : "Lower the landing gear now with G before touchdown.";
+      if (q.includes("throttle") || q.includes("speed")) return
+        "Current airspeed is " + speedKts + " kt at " + Math.round(ship.throttle * 100) +
+        "% throttle. " + (ship.speed > 100 ? "Reduce power for the landing approach." : "Throttle is suitable for a controlled approach.");
+      if (q.includes("enemy") || q.includes("target")) return
+        ship.kills + " targets destroyed. " + enemies.filter(e => e.alive).length +
+        " hostile contacts remain. Use the radar and lock a target before firing.";
+      if (q.includes("action") || q.includes("best")) {
+        if (ship.state === "CRASHED") return "Press R to reset and begin a fresh flight.";
+        if (!ship.gear && altitude < 800) return "Lower the gear with G, then line up with runway 36.";
+        if (distance < 2800 && distance > 100) return "Align the aircraft with the runway, stabilize at under 100 m/s, and hold sink below 6 m/s.";
+        if (enemies.some(e => e.alive) && lockedTarget()) return "Target locked. Fire when clear to engage.";
+        return "Continue on heading and monitor altitude, airspeed, runway alignment, and radar.";
+      }
+
+      return "AI Shakti is tracking: " + altitude + " m altitude, " +
+        speedKts + " kt, " + (ship.gear ? "gear down" : "gear up") +
+        ", and " + distance + " m from the runway threshold. " +
+        "Ask for a landing check, approach status, throttle advice, or the best action.";
+    }
+
+    document.getElementById("ai-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const question = aiInput.value.trim();
+      if (!question) return;
+      addAIMessage(question, "user");
+      aiInput.value = "";
+      addAIMessage(aiResponse(question), "assistant");
+    });
+
+    document.querySelectorAll("[data-prompt]").forEach(button => {
+      button.addEventListener("click", () => {
+        const question = button.dataset.prompt;
+        addAIMessage(question, "user");
+        addAIMessage(aiResponse(question), "assistant");
+      });
+    });
 
     function toggleGear() { if (ship.state === "FLYING") ship.gear = !ship.gear; }
     function fire() {
