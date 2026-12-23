@@ -55,6 +55,11 @@ main { max-width: 1440px; margin: auto; padding: 0 clamp(20px, 6.4vw, 104px); }
 .flight-badge strong { display: block; margin: 7px 0 5px; font-size: 25px; letter-spacing: .03em; }
 .flight-badge strong span { color: var(--saffron); }
 .flight-badge small { color: #a7b3b5; font: 7px "DM Mono", monospace; letter-spacing: .07em; }
+.pilot-badge { width: 250px; display: flex; align-items: center; gap: 12px; }
+.pilot-badge > img { width: 48px; height: 48px; flex: 0 0 auto; border: 1px solid rgba(238, 152, 88, .68); border-radius: 50%; }
+.pilot-badge > span > strong { margin: 5px 0 3px; font-size: 19px; }
+.pilot-badge > span > strong em { color: #e7ddd0; font-size: 12px; font-style: normal; letter-spacing: .1em; }
+.pilot-badge small { font-size: 6px; }
 
 .flight-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(275px, .75fr); gap: 13px; align-items: stretch; }
 .scene-card, .flight-panel { min-width: 0; border: 1px solid var(--line); background: var(--navy); }
@@ -153,6 +158,19 @@ main { max-width: 1440px; margin: auto; padding: 0 clamp(20px, 6.4vw, 104px); }
 .story-strip > p { max-width: 490px; margin: 0; color: #a1afb1; font-size: 10px; line-height: 1.7; }
 .story-strip > a { color: var(--saffron); font: 7px "DM Mono", monospace; letter-spacing: .06em; white-space: nowrap; }
 .story-strip > a span { margin-left: 6px; font-size: 12px; }
+.culture-strip { min-height: 69px; margin-top: 13px; padding: 12px 19px; display: grid; grid-template-columns: 1fr 1fr 1.4fr; align-items: center; gap: 16px; border: 1px solid var(--line); background: linear-gradient(90deg, #102637, #0b1c2b); }
+.culture-heading { display: flex; align-items: center; gap: 9px; }
+.culture-heading b, .culture-heading small { display: block; }
+.culture-heading b { color: #e4e6dc; font: 8px "DM Mono", monospace; letter-spacing: .1em; }
+.culture-heading small { margin-top: 4px; color: #8da0a4; font: 6px "DM Mono", monospace; letter-spacing: .1em; }
+.tricolor-mark { width: 19px; height: 19px; display: grid; align-content: center; gap: 2px; padding: 3px; border: 1px solid rgba(225, 228, 213, .24); border-radius: 50%; }
+.tricolor-mark i { height: 2px; }
+.tricolor-mark i:nth-child(1) { background: #e99456; }
+.tricolor-mark i:nth-child(2) { background: #e9e7d8; }
+.tricolor-mark i:nth-child(3) { background: #6aa080; }
+.culture-route { display: flex; align-items: center; justify-content: center; gap: 7px; color: #d3d9d1; font: 7px "DM Mono", monospace; letter-spacing: .06em; white-space: nowrap; }
+.culture-route i { color: var(--saffron); font-style: normal; }
+.culture-strip > p { margin: 0; color: #a4b0ad; font-size: 9px; line-height: 1.5; }
 .footer { min-height: 73px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 23px; color: #84949b; }
 .footer-brands { display: flex; align-items: center; gap: 9px; color: #bdc5bf; font: 8px "DM Mono", monospace; letter-spacing: .07em; white-space: nowrap; }
 .footer-ai { color: #efb173; }
@@ -170,6 +188,8 @@ main { max-width: 1440px; margin: auto; padding: 0 clamp(20px, 6.4vw, 104px); }
   .flight-panel { padding-right: 17px; padding-left: 17px; }
   .story-strip { grid-template-columns: 1fr 1fr; gap: 12px 20px; }
   .story-strip > a { grid-column: 2; }
+  .culture-strip { grid-template-columns: 1fr 1.25fr; }
+  .culture-strip > p { grid-column: 1 / -1; }
   .footer { grid-template-columns: 1fr auto; padding: 16px 0; }
   .footer p { grid-column: 1 / -1; grid-row: 2; }
 }
@@ -182,8 +202,12 @@ main { max-width: 1440px; margin: auto; padding: 0 clamp(20px, 6.4vw, 104px); }
   .hero h1 { font-size: 48px; }
   .hero-copy { position: relative; z-index: 1; }
   .intro { max-width: 295px; font-size: 11px; }
-  .flight-badge { position: absolute; right: -15px; bottom: 20px; width: 135px; margin: 0; padding: 11px; opacity: .8; }
-  .flight-badge strong { font-size: 20px; }
+  .flight-badge { position: absolute; right: -8px; bottom: 20px; width: 150px; margin: 0; padding: 8px; opacity: .92; }
+  .pilot-badge { gap: 7px; }
+  .pilot-badge > img { width: 35px; height: 35px; }
+  .flight-badge strong { font-size: 15px; }
+  .pilot-badge > span > strong { margin: 4px 0 2px; font-size: 13px; }
+  .pilot-badge > span > strong em { font-size: 10px; }
   .flight-badge small { font-size: 6px; }
   .hero-meta { font-size: 7px; }
   .flight-layout { grid-template-columns: 1fr; }
@@ -200,6 +224,9 @@ main { max-width: 1440px; margin: auto; padding: 0 clamp(20px, 6.4vw, 104px); }
   .flight-reticle { top: 45%; }
   .story-strip { padding: 17px; grid-template-columns: 1fr; gap: 12px; }
   .story-strip > a { grid-column: auto; }
+  .culture-strip { padding: 12px; grid-template-columns: 1fr; gap: 9px; }
+  .culture-route { justify-content: flex-start; }
+  .culture-strip > p { grid-column: auto; }
   .footer { gap: 10px; }
 }
 @media (max-width: 380px) {

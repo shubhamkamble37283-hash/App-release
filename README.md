@@ -1,6 +1,6 @@
 # India Flightways
 
-A lightweight, installable, open-world flight game concept that celebrates the Statue of Unity and the Narmada region of Gujarat. Its canvas scene builds a stylized 3D-style aerial world with a steerable aircraft, mission path, river, terrain, and landmark. A local co-pilot demo gives scenario-based flight hints; it does not connect to a cloud AI service.
+A lightweight, installable, open-world flight game concept that celebrates the Statue of Unity and the Narmada region of Gujarat. Its canvas scene builds a stylized 3D-style aerial world with a steerable aircraft, mission path, river, terrain, landmark, and an original Indian pilot character, Sam Rao. A local co-pilot demo gives scenario-based flight hints; it does not connect to Google AI Studio or any cloud AI service.
 
 ## Run locally
 

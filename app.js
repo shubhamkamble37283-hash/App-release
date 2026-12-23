@@ -430,11 +430,11 @@ viewButton.addEventListener("click", () => {
 });
 
 function getCopilotHint() {
-  if (progress >= 1) return "Mission complete. You reached the Statue of Unity—restart to take another scenic run.";
-  if (Math.abs(steerX) > 0.18) return "Crosswind correction detected in this sim. Ease off the turn to bring the flight path back into view.";
-  if (progress < 0.34) return "Route scan: keep a steady climb from Ahmedabad. The Narmada corridor is coming up ahead.";
-  if (progress < 0.72) return "River bend ahead. Follow the gold route line and use short, gentle inputs to keep your approach smooth.";
-  return "Landmark in sight. Ease the aircraft toward the gold marker for a clean pass by the Statue of Unity.";
+  if (progress >= 1) return "Nice flying, Sam. You made it to the Statue of Unity—restart when you're ready for another run.";
+  if (Math.abs(steerX) > 0.18) return "Sam, ease off that turn. A gentle correction will bring the gold route back into view.";
+  if (progress < 0.34) return "Sam, climb out of Ahmedabad and keep the Narmada corridor ahead. The river bend is coming up.";
+  if (progress < 0.72) return "River bend ahead, Sam. Follow the gold line and use short, smooth inputs for a clean pass.";
+  return "Landmark in sight, Sam. Ease toward the gold marker for a close view of the Statue of Unity.";
 }
 
 copilotButton.addEventListener("click", () => {
